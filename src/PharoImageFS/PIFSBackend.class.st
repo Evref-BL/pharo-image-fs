@@ -199,7 +199,7 @@ PIFSBackend >> classTonelTextFor: aClass [
 	                     ,
 	                     ((self localMethodsForClass: aClass classSide) collect: [ :method |
 		                      method asRingDefinition asMCMethodDefinition ]).
-	writer instVarNamed: 'snapshot' put: (MCSnapshot fromDefinitions: methodDefinitions).
+	writer snapshot: (MCSnapshot fromDefinitions: methodDefinitions).
 	^ String streamContents: [ :stream | writer writeClass: aClass asClassDefinition on: stream ]
 ]
 
