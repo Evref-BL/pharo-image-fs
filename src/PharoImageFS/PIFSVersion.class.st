@@ -8,7 +8,7 @@ Class {
 { #category : 'accessing' }
 PIFSVersion class >> current [
 
-	^ '0.14.5'
+	^ '0.14.6'
 ]
 
 { #category : 'accessing' }
