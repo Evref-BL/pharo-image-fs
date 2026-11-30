@@ -1,8 +1,10 @@
 name: CI
 
-# Every push and pull request runs the matrix, so each check the default
-# branch requires reports. A change that touches only documentation skips the
-# image steps, and the check reports success.
+# Every push and pull request runs this workflow, so its gate always reports.
+# changes.yml tells whether the change touches anything a check reads; when it
+# does not, the checks are skipped whole and take no runner. The jobs no merge
+# waits for run in optional.yml.
+
 on:
   push:
     branches:
@@ -11,7 +13,12 @@ on:
   workflow_dispatch:
 
 jobs:
+  changes:
+    uses: ./.github/workflows/changes.yml
+
   test:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -20,40 +27,17 @@ jobs:
           - { pharo: 12, system: Linux, runner: ubuntu-24.04 }
           - { pharo: 13, system: Linux, runner: ubuntu-24.04 }
           - { pharo: 14, system: Linux, runner: ubuntu-24.04 }
-          - { pharo: 15, system: Linux, runner: ubuntu-24.04 }
-          # One macOS job: macOS runners queue long and are often never
-          # given, and what macOS adds over Linux is the platform code, which
-          # does not depend on the Pharo version.
-          - { pharo: 14, system: macOS, runner: macos-26 }
-
     name: Pharo ${{ matrix.pharo }} on ${{ matrix.system }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-
-      - name: Tell whether code changed
-        id: changes
-        shell: bash
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            echo 'code=true' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          code=$(git diff --name-only "$BASE" "$GITHUB_SHA" | grep -vE '\.md$|^LICENSE$' || true)
-          if [ -n "$code" ]; then echo 'code=true'; else echo 'code=false'; fi >> "$GITHUB_OUTPUT"
 
       - name: Set up smalltalkCI
-        if: ${{ steps.changes.outputs.code == 'true' }}
         uses: hpi-swa/setup-smalltalkCI@v1
         with:
           smalltalk-image: Pharo64-${{ matrix.pharo }}
 
       - name: Test
-        if: ${{ steps.changes.outputs.code == 'true' }}
         run: smalltalkci -s Pharo64-${{ matrix.pharo }}
         shell: bash
         timeout-minutes: 15
@@ -63,6 +47,8 @@ jobs:
   # request that renames it.
   versions:
     name: Release version
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -71,13 +57,15 @@ jobs:
       - name: Read the version the release reads
         run: .github/scripts/versions.sh check
 
-  # The one check main's ruleset requires: it fails unless every job above
-  # passed, so the rule names no job and a matrix can change without it.
+  # The one check to require: it passes when every job above passed, or was
+  # skipped because the change touches nothing it checks. A skipped matrix job
+  # reports under its unexpanded name, so requiring the matrix's own names
+  # would wait forever.
   gate:
     name: All jobs passed
-    needs: [test, versions]
+    needs: [changes, test, versions]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Check every job
-        run: test "${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}" = true
+        run: test "${{ needs.changes.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}" = true
