@@ -1,0 +1,46 @@
+name: Optional CI
+
+# The jobs no merge waits for: Pharo 15, the development version, which can
+# break from upstream, and macOS, whose runners are often never given. One
+# macOS job is enough: what macOS adds over Linux is the platform code, which
+# does not depend on the Pharo version. They run on the same changes as CI and
+# show on the pull request, but a failure fails neither this run nor a merge,
+# and a runner that never comes holds up nothing: release.yml waits for CI
+# alone.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  changes:
+    uses: ./.github/workflows/changes.yml
+
+  test:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    continue-on-error: true
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { pharo: 15, system: Linux, runner: ubuntu-24.04 }
+          - { pharo: 14, system: macOS, runner: macos-26 }
+    name: Pharo ${{ matrix.pharo }} on ${{ matrix.system }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up smalltalkCI
+        uses: hpi-swa/setup-smalltalkCI@v1
+        with:
+          smalltalk-image: Pharo64-${{ matrix.pharo }}
+
+      - name: Test
+        run: smalltalkci -s Pharo64-${{ matrix.pharo }}
+        shell: bash
+        timeout-minutes: 15

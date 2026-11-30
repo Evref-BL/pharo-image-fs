@@ -1,8 +1,10 @@
 name: CI
 
 # Every push and pull request runs this workflow, so its gate always reports.
-# `changes` tells whether the change touches anything a check reads; when it
-# does not, the checks are skipped whole and take no runner.
+# changes.yml tells whether the change touches anything a check reads; when it
+# does not, the checks are skipped whole and take no runner. The jobs no merge
+# waits for run in optional.yml.
+
 on:
   push:
     branches:
@@ -12,31 +14,7 @@ on:
 
 jobs:
   changes:
-    name: Changes
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      code: ${{ steps.changes.outputs.code }}
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-
-      # UNTESTED lists the paths no check reads. Any other path runs every
-      # check, and so does a run with no base to compare with (a new branch, a
-      # dispatch). --no-renames lists both sides of a move.
-      - name: Tell whether a check reads what changed
-        id: changes
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          UNTESTED: '^(.*\.md|LICENSE|\.github/ISSUE_TEMPLATE/.*)$'
-        run: |
-          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            echo 'code=true' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          tested=$(git diff --no-renames --name-only "$BASE" "$GITHUB_SHA" | grep -vE "$UNTESTED" || true)
-          if [ -n "$tested" ]; then echo 'code=true'; else echo 'code=false'; fi >> "$GITHUB_OUTPUT"
+    uses: ./.github/workflows/changes.yml
 
   test:
     needs: changes
@@ -49,12 +27,6 @@ jobs:
           - { pharo: 12, system: Linux, runner: ubuntu-24.04 }
           - { pharo: 13, system: Linux, runner: ubuntu-24.04 }
           - { pharo: 14, system: Linux, runner: ubuntu-24.04 }
-          - { pharo: 15, system: Linux, runner: ubuntu-24.04 }
-          # One macOS job: macOS runners queue long and are often never
-          # given, and what macOS adds over Linux is the platform code, which
-          # does not depend on the Pharo version.
-          - { pharo: 14, system: macOS, runner: macos-26 }
-
     name: Pharo ${{ matrix.pharo }} on ${{ matrix.system }}
     steps:
       - name: Checkout
@@ -85,10 +57,10 @@ jobs:
       - name: Read the version the release reads
         run: .github/scripts/versions.sh check
 
-  # The one check to require: it passes when every job passed, or was skipped
-  # because the change touches nothing it checks. A skipped matrix job reports
-  # under its unexpanded name, so requiring the matrix's own names would wait
-  # forever.
+  # The one check to require: it passes when every job above passed, or was
+  # skipped because the change touches nothing it checks. A skipped matrix job
+  # reports under its unexpanded name, so requiring the matrix's own names
+  # would wait forever.
   gate:
     name: All jobs passed
     needs: [changes, test, versions]
