@@ -1,0 +1,50 @@
+# PIFSVersion current resolves the daemon download, so the daemon release
+# and its macOS and Linux assets must exist before this one does.
+set -euo pipefail
+DAEMON_REPOSITORY=Evref-BL/pharo-image-fs-daemon
+
+expected="pharo-image-fs-daemon-darwin-amd64.zip,pharo-image-fs-daemon-darwin-arm64.zip,pharo-image-fs-daemon-linux-amd64.zip,pharo-image-fs-daemon-linux-arm64.zip"
+assets() {
+  gh release view "$TAG" --repo "$DAEMON_REPOSITORY" \
+    --json assets --jq '[.assets[].name] | sort | join(",")' 2>/dev/null || true
+}
+# The release may carry assets for other platforms too; only the
+# expected ones are required.
+published() {
+  found=",$(assets),"
+  for asset in ${expected//,/ }; do
+    case "$found" in
+      *",$asset,"*) ;;
+      *) return 1 ;;
+    esac
+  done
+}
+
+if ! git ls-remote --exit-code --refs "https://github.com/$DAEMON_REPOSITORY" "refs/tags/$TAG" >/dev/null; then
+  # The daemon tracks this version even when its own source did not
+  # change, so tag its current main. Its Release workflow builds and
+  # publishes its assets from that tag.
+  head_sha="$(gh api "repos/$DAEMON_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+  tag_sha="$(gh api --method POST "repos/$DAEMON_REPOSITORY/git/tags" \
+    -f tag="$TAG" -f message="$TAG" -f object="$head_sha" -f type=commit --jq .sha)"
+  gh api --method POST "repos/$DAEMON_REPOSITORY/git/refs" \
+    -f ref="refs/tags/$TAG" -f sha="$tag_sha" >/dev/null
+  echo "Tagged $DAEMON_REPOSITORY $TAG at $head_sha"
+fi
+
+# The daemon repository holds no automation credentials, so a release
+# its own workflow creates is github-actions[bot]'s. Create it here, as
+# the bot; that workflow uploads its assets into it.
+if ! gh release view "$TAG" --repo "$DAEMON_REPOSITORY" >/dev/null 2>&1; then
+  gh release create "$TAG" --repo "$DAEMON_REPOSITORY" --verify-tag --title "$TAG" --notes "" ||
+    gh release view "$TAG" --repo "$DAEMON_REPOSITORY" >/dev/null
+fi
+
+for _ in {1..60}; do
+  if published; then
+    exit 0
+  fi
+  sleep 20
+done
+echo "$DAEMON_REPOSITORY $TAG did not publish $expected, found: $(assets)" >&2
+exit 1

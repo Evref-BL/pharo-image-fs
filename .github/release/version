@@ -1,0 +1,2 @@
+# Prints the version PIFSVersion class >> current answers.
+bash .github/scripts/versions.sh pifs
