@@ -20,3 +20,14 @@ The Go mount daemon lives in
   APIs.
 - When possible, validate Pharo behavior in a disposable live image before
   claiming runtime behavior.
+
+## Validation
+
+Run the test packages `.smalltalk.ston` lists, in an image with the baseline's
+`Tests` group loaded. CI runs them with smalltalkCI.
+
+## Issues and pull requests
+
+Read `CONTRIBUTING.md` before opening either. `gh issue create --body` and
+`gh pr create --body` skip the forms in `.github/`: write their headings
+yourself.
