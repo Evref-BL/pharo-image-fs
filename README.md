@@ -1,6 +1,7 @@
 # pharo-image-fs
 
 [![Pharo](https://img.shields.io/badge/Pharo-12--15-%23aac9ff.svg)](https://github.com/pharo-project/Pharo)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Evref-BL/pharo-image-fs/badge)](https://scorecard.dev/viewer/?uri=github.com/Evref-BL/pharo-image-fs)
 
 `pharo-image-fs` exposes a live Pharo image as a local filesystem.
 
