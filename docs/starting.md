@@ -167,3 +167,4 @@ every session starts with.
 A call that fails for a reason the tools foresee names that reason in the
 `errorCode` of its error details, such as `ProjectionNotFound`, so a program
 tells failures apart without reading the text.
+
