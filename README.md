@@ -1,5 +1,7 @@
 # pharo-image-fs
 
+[![Pharo](https://img.shields.io/badge/Pharo-12--15-%23aac9ff.svg)](https://github.com/pharo-project/Pharo)
+
 `pharo-image-fs` exposes a live Pharo image as a local filesystem.
 
 It gives LLM agents and developer tools one normal code-editing path: use `rg`,
