@@ -1,0 +1,6 @@
+# The plugin carries pharo-image-fs, so it hears of each release.
+set -euo pipefail
+
+jq -nc --arg version "$VERSION" \
+  '{event_type: "component-release", client_payload: {component: "pifs", version: $version}}' |
+  gh api --method POST repos/Evref-BL/pharo-agent-plugin/dispatches --input -
